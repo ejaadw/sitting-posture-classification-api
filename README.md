@@ -93,7 +93,7 @@ Kode status: 200 berhasil, 400 berkas bukan gambar yang valid, 413 berkas lebih 
 
 ## Catatan
 
-- `mediapipe==0.10.14` dan `numpy==1.26.4` sengaja dikunci. Versi MediaPipe yang lebih baru memuat `libmediapipe.dll`, yang dapat diblokir oleh Smart App Control di sebagian komputer Windows.
+- `mediapipe==0.10.18` dan `numpy==1.26.4` sengaja dikunci (diuji dari instalasi bersih, Python 3.12, Windows). Versi MediaPipe yang jauh lebih baru memuat `libmediapipe.dll`, yang dapat diblokir oleh Smart App Control di sebagian komputer Windows.
 - Model dijalankan dengan ONNX Runtime, bukan PyTorch, karena PyTorch (`torch_python.dll`) juga dapat diblokir oleh Smart App Control. Hasil ONNX dan PyTorch selisih maksimum sekitar 7 x 10^-6.
 - Model dilatih pada foto tampak samping. Foto dari sudut lain tidak dapat diandalkan.
 - Foto yang diunggah hanya diproses di memori dan tidak disimpan.
