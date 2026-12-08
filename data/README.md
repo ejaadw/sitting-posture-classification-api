@@ -1,18 +1,38 @@
 # Data
 
-Data belum disertakan dalam kerangka ini. Target awal pengumpulan mandiri adalah sekitar 300 foto dari sekitar 15 peserta, dengan dua kelas.
+Folder ini hanya berisi penjelasan data. **Foto tidak disertakan di repositori** karena sebagian besar adalah foto pribadi peserta.
 
-Nama folder kelas yang direncanakan: `postur_bagus` dan `tidak_bagus`.
+## Tugas
 
-Kolom metadata yang diusulkan:
+Klasifikasi biner postur duduk dari foto **tampak samping**:
 
-| Kolom | Isi |
+| Label | Arti |
 |---|---|
-| `image_path` | Lokasi gambar |
-| `participant_id` | Identitas kode peserta untuk pemisahan data |
-| `label` | `Postur Bagus` atau `Tidak Bagus` |
-| `split` | `train`, `validation`, atau `test` |
-| `source` | `mandiri` atau sumber publik yang lolos audit |
-| `posture_variant` | Subjenis postur untuk analisis, bila berlaku |
+| `Baik` | Postur duduk baik |
+| `Buruk` | Postur duduk buruk |
 
-Pemisahan dilakukan per peserta sebelum augmentasi. Data publik hanya untuk training. Foto peserta tidak dimasukkan ke repository Public melalui paket ini.
+## Sumber data (total 380 foto)
+
+| Sumber | Jumlah | Keterangan |
+|---|---|---|
+| Foto pribadi | 300 | 15 peserta (P01 sampai P15), masing-masing 20 foto |
+| Roboflow (publik) | 40 | Hanya dipakai pada data latih |
+| Kaggle (publik) | 40 | Hanya dipakai pada data latih |
+
+## Pembagian data
+
+Pembagian dilakukan **per peserta** supaya foto orang yang sama tidak muncul di dua bagian sekaligus.
+
+| Bagian | Jumlah foto | Isi |
+|---|---|---|
+| Latih | 280 | Foto pribadi peserta selain P01, P02, P05, P10, P15, ditambah 80 foto publik |
+| Validasi | 40 | Peserta P01 dan P02 |
+| Uji | 60 | Peserta P05, P10, dan P15 |
+
+## Preprocessing
+
+Setiap foto diproses dengan MediaPipe Pose (deteksi titik tubuh), dipotong (crop) di sekitar tubuh, dan dibalik (flip) bila menghadap kiri sehingga semua foto menghadap ke arah yang sama. Langkah lengkapnya ada di bab 2 notebook (`notebook/deep_learning_tugas_2.ipynb`).
+
+## Catatan
+
+Untuk menjalankan ulang notebook, siapkan foto sendiri dengan struktur dan penamaan yang sama seperti pada bab 2 notebook.

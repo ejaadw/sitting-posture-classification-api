@@ -1,9 +1,8 @@
-# Dependensi awal untuk rencana API. Belum diuji sebagai satu lingkungan.
-# Versi akan dikunci setelah implementasi dan pengujian.
-fastapi
-uvicorn[standard]
-python-multipart
-pillow
-
-# Tambahkan dependensi training/inference setelah framework model disepakati.
-# Jangan menganggap daftar ini sebagai lingkungan training yang sudah lengkap.
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+pillow==13.0.0
+pillow-heif==1.8.1
+numpy==1.26.4
+mediapipe==0.10.14
+onnxruntime==1.32.0

@@ -1,110 +1,100 @@
-# Pengembangan Model Deep Learning untuk Klasifikasi Postur Duduk Berbasis Citra dan Implementasi API
+# API Klasifikasi Postur Duduk (Baik / Buruk)
 
-Proyek mata kuliah Deep Learning A, Program Studi Teknologi Informasi, Universitas Udayana, 2026.
+Tugas 2 mata kuliah Deep Learning, Program Studi Teknologi Informasi, Universitas Udayana.
+Dosen pengampu: Wayan Oger Vihikan, S.T.I, M.I.T.
 
-## Status proyek
+Kelompok: Nadhira Salsabila, Awan Ganter, Reza Kurniawan.
 
-Tahap proposal untuk presentasi 14 Oktober 2026. Dokumen dan struktur folder ini merupakan kerangka awal. Kode training, model terlatih, dan endpoint prediksi belum diimplementasikan dalam paket ini. Belum ada hasil eksperimen atau hasil pengujian API. Repository GitHub belum dipublikasikan melalui paket ini.
+Proyek ini mengklasifikasikan postur duduk (Baik atau Buruk) dari foto tampak samping, lalu menyediakan model terbaik sebagai API (FastAPI).
 
-Nama repository yang diusulkan: `sitting-posture-classification-api`.
+## Isi repositori
 
-## Anggota
+```
+app/main.py          server FastAPI (/health dan /predict)
+app/model.py         memuat model ONNX dan menghitung prediksi
+app/preprocess.py    preprocessing otomatis (MediaPipe Pose, crop, ukuran 224x224)
+weights/             model ONNX: M3_kombinasi_B_s123.onnx dan M3_kombinasi_B_s123.onnx.data
+notebook/            notebook pelatihan dan evaluasi (Google Colab)
+requirements.txt     daftar dependensi API
+```
 
-Nama mengikuti slide kelompok. Angka berikut adalah nomor yang tercantum pada slide, bukan NIM lengkap.
+Berkas `.onnx` dan `.onnx.data` harus selalu berada di folder yang sama.
 
-| Nama | Nomor pada slide |
+## Hasil singkat
+
+Dibandingkan pada data uji (60 foto dari 3 peserta). Nilai adalah F1 makro, rata-rata dan simpangan baku dari tiga seed (baseline satu kali).
+
+| Model | F1 makro uji |
 |---|---|
-| Nadhira Salsabila | 022 |
-| Awan Ganter | 030 |
-| Reza Kurniawan | 167 |
+| B: baseline aturan sudut tubuh (MediaPipe Pose) | 0,916 |
+| M1: CNN sederhana dari nol | 0,871 ± 0,077 |
+| M2: MobileNetV2, fine-tuning | 0,972 ± 0,010 |
+| M3: EfficientNet-B0, fine-tuning | 0,978 ± 0,039 |
 
-Reza bertugas sebagai Anggota 3: evaluasi, API, dokumentasi, dan integrasi. Penetapan nama untuk peran Anggota 1 dan 2 mengikuti kesepakatan kelompok.
+API memakai **M3 kombinasi B, seed 123**. Konfigurasi dan seed dipilih dari data validasi saja. Penjelasan lengkap, analisis kesalahan, dan keterbatasan ada di notebook (bagian 8 sampai 12).
 
-## Tujuan dan ruang lingkup
+## Cara kerja API
 
-Mengembangkan model Deep Learning yang mengklasifikasikan satu citra postur duduk tampak samping dan menyediakan akses prediksi melalui API.
+1. Menerima satu foto (JPG, PNG, atau HEIC) lewat `POST /predict`.
+2. Rotasi foto diluruskan, titik tubuh dicari dengan MediaPipe Pose, foto dicerminkan bila menghadap kiri, lalu dipotong persegi di sekitar badan dan diubah menjadi 224x224.
+3. Foto dinormalisasi (ImageNet) dan diprediksi oleh EfficientNet-B0 dalam format ONNX (ONNX Runtime, CPU).
+4. API mengembalikan label (`Baik` atau `Buruk`) dan peluang `Buruk` (ambang 0,5).
 
-| Label tampilan | Nama folder |
+## Menjalankan (Windows)
+
+Disarankan Python 3.12.
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Unduh model pose MediaPipe ke folder `weights` (berkas ini tidak disimpan di repositori):
+
+```
+curl -L -o weights\pose_landmarker_heavy.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task
+```
+
+Jalankan server:
+
+```
+uvicorn app.main:app --reload
+```
+
+Dokumentasi interaktif (bisa dipakai untuk menguji): http://127.0.0.1:8000/docs
+
+Halaman `/docs` memuat tampilannya dari internet, jadi komputer perlu terhubung ke internet agar halaman itu tampil. Server dan model sendiri berjalan lokal.
+
+## Contoh pemanggilan
+
+```
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/predict -F "file=@foto.jpg"
+```
+
+Contoh respons:
+
+```
+{"filename":"foto.jpg","label":"Buruk","prob_buruk":0.9096,
+ "pose_terdeteksi":true,"arah_hadap":"kanan","dibalik":false}
+```
+
+| Kolom | Arti |
 |---|---|
-| Postur Bagus | `postur_bagus` |
-| Tidak Bagus | `tidak_bagus` |
+| `label` | Hasil klasifikasi: `Baik` atau `Buruk` |
+| `prob_buruk` | Peluang postur Buruk (0 sampai 1) |
+| `pose_terdeteksi` | Apakah MediaPipe menemukan tubuh pada foto |
+| `arah_hadap` | Arah hadap pada foto asli (`kanan` atau `kiri`) |
+| `dibalik` | Apakah foto dicerminkan oleh API |
+| `peringatan` | Muncul bila tubuh tidak terdeteksi; hasil kurang dapat dipercaya |
 
-Variasi membungkuk, kepala condong ke depan, dan bersandar berlebihan dicatat sebagai metadata kelas Tidak Bagus. Definisi operasional kelas ditetapkan dalam protokol pelabelan kelompok.
+Kode status: 200 berhasil, 400 berkas bukan gambar yang valid, 413 berkas lebih dari 15 MB, 422 kolom `file` kosong.
 
-## Rencana data dan model
+## Catatan
 
-- Target awal pengumpulan mandiri: sekitar 15 peserta, 10 foto per kelas per peserta, sehingga sekitar 300 foto. Ini target, bukan jumlah data yang sudah terkumpul.
-- Data dibagi berdasarkan identitas peserta menjadi training, validasi, dan uji. Peserta tidak boleh tumpang tindih antar-subset.
-- Dataset publik masih dalam audit dan hanya direncanakan sebagai tambahan training. Data uji hanya menggunakan foto yang dikumpulkan sendiri.
-- Model utama yang direncanakan: MobileNetV2.
-- Kandidat pembanding pada PDF pembagian tugas: EfficientNet-B0, CNN sederhana dari nol, dan baseline aturan sudut dari keypoint MediaPipe. Daftar akhir mengikuti keputusan kelompok.
-- Ukuran input, normalisasi, framework training, dan konfigurasi fine-tuning mengikuti rancangan model Anggota 2. Kerangka ini belum menetapkan nilai yang belum disepakati.
-
-## Rencana evaluasi
-
-Macro F1-score menjadi metrik utama. Accuracy, precision, recall, dan confusion matrix menjadi pendukung. Precision dan recall dilaporkan per kelas.
-
-Target awal pengumpulan data seimbang, tetapi proporsi akhir dapat berubah setelah seleksi dan penambahan data. Macro F1 memberi bobot sama pada F1 setiap kelas.
-
-Model dibandingkan pada pembagian peserta dan data uji yang sama. Pemilihan konfigurasi menggunakan validasi; data uji digunakan untuk evaluasi akhir. Analisis mencakup contoh prediksi benar dan salah serta variasi postur Tidak Bagus pada metadata.
-
-Rincian: [rencana evaluasi](docs/evaluation_plan.md).
-
-## Rencana API
-
-| Komponen | Rencana |
-|---|---|
-| Framework | FastAPI |
-| Endpoint | `POST /predict` |
-| Input | Satu berkas citra melalui `multipart/form-data`, field `file` |
-| Preprocessing | Mengikuti preprocessing evaluasi model terpilih |
-| Inference | Model hasil training kelompok |
-| Output | JSON berisi `prediction`: `Postur Bagus` atau `Tidak Bagus` |
-| Pengujian | Postman |
-
-Urutan proses: input gambar, preprocessing, model, prediksi kelas, lalu response JSON.
-
-Rincian: [kontrak API awal](docs/api_contract.md). Belum tersedia perintah menjalankan server karena implementasi belum dibuat.
-
-## Struktur proyek yang disiapkan
-
-| Lokasi | Fungsi yang direncanakan |
-|---|---|
-| `src/training/` | Kode training dan evaluasi model |
-| `src/preprocessing/` | Transformasi citra yang dipakai bersama |
-| `src/inference/` | Pemuatan bobot model dan prediksi |
-| `src/api/` | Aplikasi FastAPI dan endpoint |
-| `notebooks/` | Eksplorasi dan eksperimen |
-| `data/` | Petunjuk data dan metadata peserta |
-| `models/` | Petunjuk bobot model dan tautan unduhan |
-| `tests/` | Pengujian yang akan dibuat saat implementasi |
-| `docs/` | Rencana evaluasi dan kontrak API |
-| `requirements.txt` | Dependensi awal API; dependensi training menyusul |
-
-Folder kode hanya berisi penanda `.gitkeep` agar struktur dapat dilacak Git.
-
-## Bobot model
-
-Tautan Google Drive belum tersedia. Setelah training, cantumkan tautan bobot, format model, pemetaan indeks kelas, dan konfigurasi preprocessing di `models/README.md`.
-
-## Jadwal resmi 2026
-
-| Tanggal | Kegiatan |
-|---|---|
-| 14 Oktober | Presentasi proposal |
-| 21 Oktober | Presentasi perkembangan |
-| 28 Oktober | Presentasi perkembangan |
-| 11 November | Presentasi perkembangan |
-| 18 November | Presentasi perkembangan |
-| 25 November | Presentasi perkembangan |
-| 2 Desember | Presentasi akhir |
-| 9 Desember | Pengumpulan akhir |
-
-## Referensi untuk bagian evaluasi
-
-1. Carneros-Prado, D., et al. (2024). A Comparison Between Multilayer Perceptrons and Kolmogorov-Arnold Networks for Multi-Task Classification in Sitting Posture Recognition. IEEE Access, 12, 180198–180209. [DOI](https://doi.org/10.1109/ACCESS.2024.3510034). PDF hlm. 7 mendukung pemisahan peserta. Proyek tidak mengklaim telah menerapkan LOSO.
-2. Pradhan, A. K., et al. (2026). Comparative Analysis of Transfer Learning Architectures for Human Posture Classification Using Silhouette Images. Future Internet, 18, 494. [DOI](https://doi.org/10.3390/fi18090494). PDF hlm. 14–15 mendukung pemilihan metrik dan analisis kesalahan. Backbone MobileNet pada artikel adalah MobileNetV1.
-
-## Publikasi repository
-
-Repository direncanakan berstatus Public. Publikasi memerlukan akun pemilik dan persetujuan kelompok. Paket ini belum memiliki URL GitHub dan belum diunggah sebagai repository Public. Foto peserta dan bobot model tidak disertakan dalam paket kerangka.
+- `mediapipe==0.10.14` dan `numpy==1.26.4` sengaja dikunci. Versi MediaPipe yang lebih baru memuat `libmediapipe.dll`, yang dapat diblokir oleh Smart App Control di sebagian komputer Windows.
+- Model dijalankan dengan ONNX Runtime, bukan PyTorch, karena PyTorch (`torch_python.dll`) juga dapat diblokir oleh Smart App Control. Hasil ONNX dan PyTorch selisih maksimum sekitar 7 x 10^-6.
+- Model dilatih pada foto tampak samping. Foto dari sudut lain tidak dapat diandalkan.
+- Foto yang diunggah hanya diproses di memori dan tidak disimpan.
+- Foto dataset tidak disertakan di repositori.
